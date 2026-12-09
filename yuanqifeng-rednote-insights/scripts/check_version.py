@@ -2,6 +2,8 @@
 import json
 import re
 import urllib.request
+import urllib.error
+import subprocess
 from pathlib import Path
 
 def compare(local, remote):
@@ -16,8 +18,13 @@ def main():
     local = json.loads((root / 'version.json').read_text())
     try:
         req = urllib.request.Request('https://raw.githubusercontent.com/yqfcom/yuanqifeng-rednote-insights/main/yuanqifeng-rednote-insights/version.json', headers={'User-Agent': 'yuanqifeng-skill-version-check'})
-        with urllib.request.urlopen(req, timeout=5) as response:
-            remote = json.load(response)
+        try:
+            with urllib.request.urlopen(req, timeout=5) as response:
+                remote = json.load(response)
+        except urllib.error.URLError:
+            remote = json.loads(subprocess.check_output(
+                ["curl", "--fail", "--silent", "--max-time", "5", req.full_url], timeout=6
+            ))
         newer = compare(local['version'], remote['version'])
         print(json.dumps({'status': 'update_available' if newer else 'current', 'local': local['version'], 'latest': remote['version'], 'repository': 'https://github.com/yqfcom/yuanqifeng-rednote-insights'}, ensure_ascii=False))
     except Exception as error:
